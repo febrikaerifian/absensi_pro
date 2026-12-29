@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1A2332">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Masuk — Absensi Pro</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="login-stage">
+  <form class="login-card" id="login-form">
+    <div class="login-logo"><img src="/icons/icon-192.png" alt="Absensi Pro"></div>
+    <h1>Selamat datang kembali</h1>
+    <p class="login-sub">Masuk untuk mulai mencatat kehadiran Anda</p>
+    <div class="login-alert" id="login-alert"></div>
+    <div class="login-field">
+      <label for="username">Username</label>
+      <input class="login-input" id="username" name="username" placeholder="Masukkan username" autocomplete="username" required>
+    </div>
+    <div class="login-field">
+      <label for="password">Password</label>
+      <input class="login-input" id="password" name="password" type="password" placeholder="Masukkan password" autocomplete="current-password" required>
+    </div>
+    <button class="login-submit" type="submit" id="login-btn">Masuk ke Aplikasi</button>
+    <div class="demo-fill">
+      <button type="button" id="fill-admin">Demo Admin</button>
+      <button type="button" id="fill-user">Demo Karyawan</button>
+    </div>
+  </form>
+  <div class="toast" id="toast"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/login.js"></script>
+</body>
+</html>

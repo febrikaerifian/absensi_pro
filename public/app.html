@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1A2332">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Absensi Pro — Kehadiran & Cuti</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+</head>
+<body class="desktop-stage">
+  <div class="app-frame">
+    <header class="hero">
+      <div class="hero-top">
+        <div class="hero-greeting">
+          <small id="hero-greeting-label">Selamat Datang,</small>
+          <strong id="hero-name">Karyawan</strong>
+        </div>
+        <button class="hero-avatar" id="hero-avatar" title="Profil">KS</button>
+      </div>
+
+      <div class="glass-card">
+        <div class="glass-meta">
+          <small>Waktu Sekarang</small>
+          <span class="shift-chip" id="hero-shift-chip"><span class="dot"></span><span id="hero-shift-text">Shift --:--</span></span>
+        </div>
+        <div class="clock-time" id="hero-clock">--:--:--</div>
+        <div class="clock-date" id="hero-date">Memuat...</div>
+        <div class="glass-stats">
+          <div class="glass-stat"><small>Sisa Cuti Tahunan</small><strong id="hero-leave">- hari</strong></div>
+          <div class="glass-stat"><small>Total Hadir Bulan Ini</small><strong id="hero-present">- hari</strong></div>
+        </div>
+      </div>
+
+      <div class="quick-actions">
+        <button class="pill-btn pill-primary" id="btn-absen" disabled>Absen Masuk</button>
+        <button class="pill-btn pill-ghost" id="btn-ajukan">+ Izin</button>
+      </div>
+    </header>
+
+    <main class="sheet" id="sheet">
+      <div class="sheet-grip"></div>
+
+      <section class="panel active" id="panel-home">
+        <div class="sheet-title-row">
+          <div>
+            <h2 class="sheet-title">Aktivitas Terbaru</h2>
+            <p class="sheet-sub" id="home-sub">Riwayat kehadiran Anda</p>
+          </div>
+          <button class="btn btn-outline btn-sm" id="btn-refresh">Muat ulang</button>
+        </div>
+        <div class="alert alert-error" id="home-alert"></div>
+        <div class="activity-list" id="home-list"></div>
+      </section>
+
+      <section class="panel" id="panel-dashboard">
+        <div class="sheet-title-row">
+          <div>
+            <h2 class="sheet-title">Dashboard & Rekap</h2>
+            <p class="sheet-sub" id="dash-sub">Statistik kehadiran</p>
+          </div>
+        </div>
+        <div class="admin-subtabs hidden" id="admin-subtabs">
+          <button class="subtab active" data-admin-view="stats">Statistik</button>
+          <button class="subtab" data-admin-view="recap">Rekap</button>
+          <button class="subtab" data-admin-view="leaves">Persetujuan</button>
+          <button class="subtab" data-admin-view="employees">Karyawan</button>
+          <button class="subtab" data-admin-view="settings">Pengaturan</button>
+        </div>
+
+        <div id="admin-view-stats">
+          <div class="segmented" id="period-segmented">
+            <button class="active" data-period="week">7 Hari Terakhir</button>
+            <button data-period="month">30 Hari Terakhir</button>
+          </div>
+          <div class="metric-grid" id="dash-metrics"></div>
+          <div class="card">
+            <div class="card-head"><h3>Tren Kehadiran</h3><small id="chart-period-label">7 hari</small></div>
+            <div class="chart-box"><canvas id="attendance-chart"></canvas></div>
+            <div class="chart-legend">
+              <span><i class="legend-dot" style="background:#2563eb"></i>Hadir</span>
+              <span><i class="legend-dot" style="background:#f59e0b"></i>Terlambat</span>
+              <span><i class="legend-dot" style="background:#8b5cf6"></i>Izin/Cuti</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="admin-view-recap" class="hidden">
+          <div class="card">
+            <div class="card-head"><h3>Filter Laporan</h3><button class="btn btn-green btn-sm" id="btn-export-csv">Unduh CSV</button></div>
+            <div class="form-row">
+              <div class="field"><label for="recap-from">Dari</label><input class="input" type="date" id="recap-from"></div>
+              <div class="field"><label for="recap-to">Sampai</label><input class="input" type="date" id="recap-to"></div>
+            </div>
+            <div class="field"><label for="recap-user">Karyawan</label><select class="select" id="recap-user"></select></div>
+            <div class="btn-row"><button class="btn btn-primary btn-sm" id="btn-recap-apply">Terapkan</button><button class="btn btn-outline btn-sm" id="btn-recap-reset">Reset</button></div>
+          </div>
+          <div class="metric-grid" id="recap-summary"></div>
+          <div class="card"><div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Tgl</th><th>Karyawan</th><th>Masuk</th><th>Pulang</th><th>Status</th><th>GPS</th><th>Foto</th></tr></thead>
+            <tbody id="recap-body"></tbody>
+          </table></div></div>
+        </div>
+
+        <div id="admin-view-leaves" class="hidden">
+          <div class="segmented" id="leave-filter-segmented">
+            <button class="active" data-leave-status="pending">Menunggu</button>
+            <button data-leave-status="all">Semua</button>
+          </div>
+          <div id="admin-leave-list"></div>
+        </div>
+
+        <div id="admin-view-employees" class="hidden">
+          <div class="sheet-title-row">
+            <span class="sheet-sub">Kelola akun & jabatan karyawan</span>
+            <button class="btn btn-primary btn-sm" id="btn-add-employee">+ Tambah</button>
+          </div>
+          <div class="alert alert-error" id="employee-alert"></div>
+          <div class="card"><div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Nama</th><th>Username</th><th>Jabatan</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody id="employee-body"></tbody>
+          </table></div></div>
+        </div>
+
+        <div id="admin-view-settings" class="hidden">
+          <div class="alert alert-error" id="settings-alert"></div>
+          <div class="alert alert-success" id="settings-success"></div>
+          <form id="settings-form">
+            <div class="card">
+              <div class="card-head"><h3>Jam Kerja & Cuti</h3></div>
+              <div class="form-row">
+                <div class="field"><label for="set-start">Jam Masuk</label><input class="input" type="time" id="set-start" required></div>
+                <div class="field"><label for="set-end">Jam Pulang</label><input class="input" type="time" id="set-end" required></div>
+              </div>
+              <div class="form-row">
+                <div class="field"><label for="set-tolerance">Toleransi (menit)</label><input class="input" type="number" id="set-tolerance" min="0" max="240" required></div>
+                <div class="field"><label for="set-quota">Kuota Cuti / Tahun</label><input class="input" type="number" id="set-quota" min="0" max="365" required></div>
+              </div>
+              <div class="field"><label for="set-timezone">Timezone</label><input class="input" id="set-timezone" required></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h3>Geofencing Kantor</h3><button class="btn btn-soft btn-sm" type="button" id="btn-use-my-location">Gunakan Lokasi Saya</button></div>
+              <div class="field"><label for="set-office-name">Nama Kantor</label><input class="input" id="set-office-name" required></div>
+              <div class="form-row">
+                <div class="field"><label for="set-lat">Latitude</label><input class="input" type="number" step="any" id="set-lat" required></div>
+                <div class="field"><label for="set-lng">Longitude</label><input class="input" type="number" step="any" id="set-lng" required></div>
+              </div>
+              <div class="field"><label for="set-radius">Radius Maksimal (meter)</label><input class="input" type="number" id="set-radius" min="10" max="10000" required></div>
+              <div class="toggle-row">
+                <div><strong>Wajib GPS</strong><small>Tolak absen di luar radius kantor</small></div>
+                <label class="switch"><input type="checkbox" id="set-require-gps"><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div><strong>Wajib Foto Selfie</strong><small>Kamera depan saat absen masuk & pulang</small></div>
+                <label class="switch"><input type="checkbox" id="set-require-selfie"><span class="slider"></span></label>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit">Simpan Pengaturan</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-leave">
+        <div class="sheet-title-row">
+          <div>
+            <h2 class="sheet-title">Izin, Sakit & Cuti</h2>
+            <p class="sheet-sub" id="leave-quota-label">Sisa cuti tahunan: - hari</p>
+          </div>
+        </div>
+        <div class="alert alert-error" id="leave-alert"></div>
+        <div class="alert alert-success" id="leave-success"></div>
+        <div class="card">
+          <div class="type-pills" id="leave-type-pills">
+            <button class="type-pill active" data-type="izin">Izin</button>
+            <button class="type-pill" data-type="sakit">Sakit</button>
+            <button class="type-pill" data-type="cuti">Cuti</button>
+          </div>
+          <form id="leave-form">
+            <div class="form-row">
+              <div class="field"><label for="leave-start">Tanggal Mulai</label><input class="input" type="date" id="leave-start" required></div>
+              <div class="field"><label for="leave-end">Tanggal Selesai</label><input class="input" type="date" id="leave-end" required></div>
+            </div>
+            <div class="field"><label for="leave-reason">Alasan</label><textarea class="textarea" id="leave-reason" placeholder="Tuliskan alasan pengajuan..." required></textarea></div>
+            <button class="btn btn-primary btn-block" type="submit" id="leave-submit">Kirim Pengajuan</button>
+          </form>
+        </div>
+        <div class="sheet-title-row"><h3 class="sheet-title" style="font-size:14px">Riwayat Pengajuan</h3></div>
+        <div id="leave-list"></div>
+      </section>
+
+      <section class="panel" id="panel-profile">
+        <div class="sheet-title-row"><h2 class="sheet-title">Profil Saya</h2></div>
+        <div class="profile-hero">
+          <div class="profile-avatar" id="profile-avatar">KS</div>
+          <div>
+            <div class="profile-name" id="profile-name">-</div>
+            <div class="profile-sub" id="profile-sub">-</div>
+            <span class="badge badge-blue mt-8" id="profile-role">Karyawan</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="info-list" id="profile-info"></div>
+        </div>
+        <div class="card">
+          <div class="btn-row">
+            <button class="btn btn-soft btn-block" id="btn-install">Instal Aplikasi</button>
+            <button class="btn btn-outline btn-block" id="btn-logout">Keluar Akun</button>
+          </div>
+          <p class="hint mt-8" style="text-align:center">Absensi PWA · Tersimpan aman di Supabase</p>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="home"><span class="nav-icon">⌂</span><span>Home</span></button>
+      <button class="nav-item" data-tab="dashboard"><span class="nav-icon">▤</span><span>Dashboard</span></button>
+      <button class="nav-item" data-tab="leave"><span class="nav-icon">✎</span><span>Izin/Cuti</span><i class="nav-dot" id="nav-leave-dot"></i></button>
+      <button class="nav-item" data-tab="profile"><span class="nav-icon">◉</span><span>Profil</span></button>
+    </nav>
+
+    <div class="modal-backdrop" id="camera-modal">
+      <div class="modal-box" style="max-width:390px;background:transparent;padding:0">
+        <div class="camera-box">
+          <div class="camera-status"><span>📷 Verifikasi Selfie</span><span id="camera-status">Menyiapkan kamera...</span></div>
+          <div class="camera-view" id="camera-view">
+            <span class="camera-placeholder" id="camera-placeholder">Membuka kamera depan...</span>
+            <video id="camera-video" playsinline autoplay muted class="hidden"></video>
+            <div class="camera-guide"></div>
+          </div>
+          <div class="camera-actions">
+            <button class="camera-cancel" id="camera-cancel">Batal</button>
+            <button class="capture-btn" id="camera-capture" disabled aria-label="Ambil foto"></button>
+          </div>
+          <div class="camera-map-wrap hidden" id="camera-map-wrap">
+            <div class="mini-map" id="camera-map"></div>
+            <div class="camera-location">
+              <div class="camera-location-address" id="camera-address"></div>
+              <div class="camera-location-sub" id="camera-location-sub"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="location-modal">
+      <div class="modal-box map-modal-box">
+        <div class="modal-head"><h3>Konfirmasi Lokasi Absen</h3><button class="modal-close" type="button" data-close-modal="location-modal">×</button></div>
+        <div class="detail-map" id="location-map"></div>
+        <div class="map-info" id="location-info"></div>
+        <div class="btn-row mt-12">
+          <button class="btn btn-outline" type="button" id="location-cancel">Batal</button>
+          <button class="btn btn-primary" type="button" id="location-continue">Lanjut</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="map-modal">
+      <div class="modal-box map-modal-box">
+        <div class="modal-head"><h3 id="map-modal-title">Peta Absen</h3><button class="modal-close" type="button" data-close-modal="map-modal">×</button></div>
+        <div class="detail-map" id="map-modal-canvas"></div>
+        <div class="map-info" id="map-modal-info"></div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="image-modal">
+      <div class="modal-box image-modal">
+        <div class="modal-head"><h3 id="image-modal-title">Foto Selfie</h3><button class="modal-close" data-close-modal="image-modal">×</button></div>
+        <img id="image-modal-img" alt="Foto selfie absensi">
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="form-modal">
+      <div class="modal-box">
+        <div class="modal-head"><h3 id="form-modal-title">Form</h3><button class="modal-close" data-close-modal="form-modal">×</button></div>
+        <div class="alert alert-error" id="form-modal-alert"></div>
+        <div id="form-modal-body"></div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script src="/vendor/chart.umd.js"></script>
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/map.js"></script>
+  <script src="/js/camera.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
