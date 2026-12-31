@@ -20,6 +20,10 @@
       "dest": "server/index.js"
     },
     {
+      "src": "/vendor(?:/.*)?",
+      "dest": "server/index.js"
+    },
+    {
       "src": "/",
       "dest": "public/index.html"
     },
