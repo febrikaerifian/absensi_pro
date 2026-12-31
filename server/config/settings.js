@@ -14,6 +14,7 @@ const DEFAULTS = {
   require_selfie: '1',
   annual_leave_quota: '12',
   company_name: 'Absensi Pro',
+  company_subtitle: 'Sistem Kehadiran Digital',
   company_logo: ''
 };
 
@@ -57,9 +58,18 @@ function publicSettings(settings, locations = []) {
     require_selfie: settings.require_selfie !== '0',
     annual_leave_quota: Number(settings.annual_leave_quota),
     company_name: settings.company_name || 'Absensi Pro',
+    company_subtitle: settings.company_subtitle || 'Sistem Kehadiran Digital',
     company_logo: settings.company_logo || '',
     locations
   };
 }
 
-module.exports = { getSettings, getActiveLocations, publicSettings, DEFAULTS };
+function publicBranding(settings) {
+  return {
+    company_name: settings.company_name || 'Absensi Pro',
+    company_subtitle: settings.company_subtitle || 'Sistem Kehadiran Digital',
+    company_logo: settings.company_logo || ''
+  };
+}
+
+module.exports = { getSettings, getActiveLocations, publicSettings, publicBranding, DEFAULTS };

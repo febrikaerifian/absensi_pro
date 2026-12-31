@@ -1,14 +1,15 @@
 const bcrypt = require('bcryptjs');
 const { query, connect } = require('../config/db');
-const { getSettings, publicSettings } = require('../config/settings');
+const { getSettings, publicSettings, publicBranding } = require('../config/settings');
 const { AppError } = require('../middleware/error');
-const { formatLocalTime, formatLocalDateTime, parseTimeToMinutes, isValidTimeZone } = require('../utils/time');
+const { getLocalDate, formatLocalTime, formatLocalDateTime, parseTimeToMinutes, isValidTimeZone } = require('../utils/time');
 const { buildCsv } = require('../utils/csv');
 const { serializeRecord } = require('./attendance.controller');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const USERNAME_RE = /^[a-zA-Z0-9._-]{3,30}$/;
-const EMPLOYEE_FIELDS = 'id, name, username, role, is_active, phone, position, created_at, updated_at';
+const EMPLOYEE_FIELDS = 'id, name, username, role, is_active, phone, position, avatar_url, created_at, updated_at';
+const MONTH_NAMES_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
 function isValidDate(value) {
   if (!DATE_RE.test(String(value || ''))) return false;
@@ -54,6 +55,18 @@ function validateCoordinate(value, min, max, field) {
     throw new AppError(400, `${field} tidak valid`);
   }
   return num;
+}
+
+function validateCompanyLogo(value) {
+  if (value === null || value === '') return '';
+  const text = String(value).trim();
+  if (!/^data:image\/(png|jpeg|jpg);base64,[A-Za-z0-9+/=]+$/.test(text)) {
+    throw new AppError(400, 'Logo perusahaan harus berupa gambar PNG atau JPG yang valid');
+  }
+  if (text.length > 600000) {
+    throw new AppError(400, 'Ukuran logo perusahaan terlalu besar (maksimal 450 KB)');
+  }
+  return text;
 }
 
 async function findEmployee(id) {
@@ -219,7 +232,8 @@ async function getFilteredRecords(queryParams) {
     `SELECT a.*,
             COALESCE(u.name, a.user_name_snapshot) AS user_name,
             COALESCE(u.username, a.user_username_snapshot) AS user_username,
-            u.position AS user_position
+            u.position AS user_position,
+            u.avatar_url AS user_avatar
      FROM attendance_records a
      LEFT JOIN users u ON u.id = a.user_id
      ${where}
@@ -355,7 +369,10 @@ async function updateSettings(req, res, next) {
         body.annual_leave_quota !== undefined
           ? validateCoordinate(body.annual_leave_quota, 0, 365, 'Kuota cuti')
           : current.annual_leave_quota
-      )
+      ),
+      company_name: body.company_name !== undefined ? cleanText(body.company_name, 2, 100, 'Nama perusahaan') : current.company_name,
+      company_subtitle: body.company_subtitle !== undefined ? cleanText(body.company_subtitle, 2, 120, 'Subjudul perusahaan') : current.company_subtitle,
+      company_logo: body.company_logo !== undefined ? validateCompanyLogo(body.company_logo) : (current.company_logo || '')
     };
 
     if (parseTimeToMinutes(choices.work_start_time) === null) {
@@ -396,6 +413,154 @@ async function updateSettings(req, res, next) {
   }
 }
 
+function resolveMonthPeriod(queryParams, timeZone) {
+  const today = getLocalDate(new Date(), timeZone || 'Asia/Jakarta');
+  let year = Number(today.slice(0, 4));
+  let month = Number(today.slice(5, 7));
+
+  if (queryParams.month !== undefined && queryParams.month !== '') {
+    const rawMonth = String(queryParams.month).trim();
+    if (/^\d{4}-\d{2}$/.test(rawMonth)) {
+      year = Number(rawMonth.slice(0, 4));
+      month = Number(rawMonth.slice(5, 7));
+    } else {
+      month = Number(rawMonth);
+    }
+  }
+  if (queryParams.year !== undefined && queryParams.year !== '') {
+    year = Number(queryParams.year);
+  }
+
+  if (!Number.isInteger(year) || year < 2000 || year > 2100 || !Number.isInteger(month) || month < 1 || month > 12) {
+    throw new AppError(400, 'Parameter bulan/tahun tidak valid (bulan 1–12, tahun 2000–2100)');
+  }
+
+  const monthStr = String(month).padStart(2, '0');
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return {
+    year,
+    month,
+    month_key: `${year}-${monthStr}`,
+    start_date: `${year}-${monthStr}-01`,
+    end_date: `${year}-${monthStr}-${String(daysInMonth).padStart(2, '0')}`,
+    days_in_month: daysInMonth,
+    label: `${MONTH_NAMES_ID[month - 1]} ${year}`
+  };
+}
+
+function leaveDaysInRange(leave, startDate, endDate) {
+  const start = leave.start_date > startDate ? leave.start_date : startDate;
+  const end = leave.end_date < endDate ? leave.end_date : endDate;
+  if (end < start) return 0;
+  return Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000) + 1;
+}
+
+async function monthlyRecap(req, res, next) {
+  try {
+    const settings = await getSettings();
+    const period = resolveMonthPeriod(req.query || {}, settings.timezone);
+    const [usersResult, attendanceResult, leavesResult] = await Promise.all([
+      query(
+        `SELECT u.id, u.name, u.username, u.position, u.role, u.avatar_url
+         FROM users u
+         WHERE u.role = 'user' OR EXISTS (
+           SELECT 1 FROM attendance_records a
+           WHERE a.user_id = u.id AND a.attendance_date >= $1 AND a.attendance_date <= $2
+         )
+         ORDER BY u.name ASC, u.id ASC`,
+        [period.start_date, period.end_date]
+      ),
+      query(
+        `SELECT user_id, is_late, late_minutes
+         FROM attendance_records
+         WHERE attendance_date >= $1 AND attendance_date <= $2 AND user_id IS NOT NULL`,
+        [period.start_date, period.end_date]
+      ),
+      query(
+        `SELECT user_id, type, start_date, end_date
+         FROM leave_requests
+         WHERE status = 'approved' AND start_date <= $2 AND end_date >= $1`,
+        [period.start_date, period.end_date]
+      )
+    ]);
+
+    const byUser = new Map();
+    for (const u of usersResult.rows) {
+      byUser.set(Number(u.id), {
+        user_id: u.id,
+        name: u.name,
+        username: u.username,
+        position: u.position,
+        avatar_url: u.avatar_url || null,
+        total_hadir: 0,
+        tepat_waktu: 0,
+        terlambat: 0,
+        total_late_minutes: 0,
+        izin: 0,
+        sakit: 0,
+        cuti: 0,
+        izin_cuti: 0,
+        total_izin_cuti: 0
+      });
+    }
+
+    for (const record of attendanceResult.rows) {
+      const entry = byUser.get(Number(record.user_id));
+      if (!entry) continue;
+      entry.total_hadir += 1;
+      if (Number(record.is_late) === 1) {
+        entry.terlambat += 1;
+        entry.total_late_minutes += Number(record.late_minutes) || 0;
+      } else {
+        entry.tepat_waktu += 1;
+      }
+    }
+
+    for (const leave of leavesResult.rows) {
+      const entry = byUser.get(Number(leave.user_id));
+      if (!entry) continue;
+      const days = leaveDaysInRange(leave, period.start_date, period.end_date);
+      if (days <= 0) continue;
+      if (leave.type === 'sakit') entry.sakit += days;
+      else if (leave.type === 'cuti') entry.cuti += days;
+      else entry.izin += days;
+      entry.izin_cuti += days;
+      entry.total_izin_cuti += days;
+    }
+
+    const rows = Array.from(byUser.values());
+    const summary = rows.reduce((acc, row) => {
+      acc.employee_count += 1;
+      acc.total_hadir += row.total_hadir;
+      acc.tepat_waktu += row.tepat_waktu;
+      acc.terlambat += row.terlambat;
+      acc.total_late_minutes += row.total_late_minutes;
+      acc.izin_cuti += row.izin_cuti;
+      acc.total_izin_cuti += row.total_izin_cuti;
+      return acc;
+    }, {
+      employee_count: 0,
+      total_hadir: 0,
+      tepat_waktu: 0,
+      terlambat: 0,
+      total_late_minutes: 0,
+      izin_cuti: 0,
+      total_izin_cuti: 0
+    });
+
+    res.json({
+      period,
+      branding: publicBranding(settings),
+      office_name: settings.office_name,
+      settings: publicSettings(settings),
+      summary,
+      rows
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   listEmployees,
   createEmployee,
@@ -403,6 +568,7 @@ module.exports = {
   setEmployeeStatus,
   deleteEmployee,
   recap,
+  monthlyRecap,
   exportCsv,
   getSettings: getSettingsController,
   updateSettings

@@ -16,12 +16,19 @@
 <body class="desktop-stage">
   <div class="app-frame">
     <header class="hero">
+      <div class="hero-brand">
+        <span class="hero-brand-logo"><img src="/icons/icon-192.png" alt="Logo Perusahaan" data-brand-logo></span>
+        <div class="hero-brand-text">
+          <strong data-brand-name>Absensi Pro</strong>
+          <small data-brand-subtitle>Sistem Kehadiran Digital</small>
+        </div>
+      </div>
       <div class="hero-top">
         <div class="hero-greeting">
           <small id="hero-greeting-label">Selamat Datang,</small>
           <strong id="hero-name">Karyawan</strong>
         </div>
-        <button class="hero-avatar" id="hero-avatar" title="Profil">KS</button>
+        <button class="hero-avatar" id="hero-avatar" title="Profil" type="button"><svg class="avatar-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12.2a4.3 4.3 0 1 0 0-8.6 4.3 4.3 0 0 0 0 8.6Zm0 2.1c-4.15 0-7.5 2.75-7.5 6.2 0 .38.3.7.7.7h13.6c.4 0 .7-.32.7-.7 0-3.45-3.35-6.2-7.5-6.2Z"/></svg></button>
       </div>
 
       <div class="glass-card">
@@ -68,6 +75,7 @@
         <div class="admin-subtabs hidden" id="admin-subtabs">
           <button class="subtab active" data-admin-view="stats">Statistik</button>
           <button class="subtab" data-admin-view="recap">Rekap</button>
+          <button class="subtab" data-admin-view="monthly">Rekap Bulanan</button>
           <button class="subtab" data-admin-view="leaves">Persetujuan</button>
           <button class="subtab" data-admin-view="employees">Karyawan</button>
           <button class="subtab" data-admin-view="settings">Pengaturan</button>
@@ -107,6 +115,87 @@
           </table></div></div>
         </div>
 
+        <div id="admin-view-monthly" class="hidden">
+          <div class="alert alert-error print-hide" id="monthly-alert"></div>
+          <div class="card print-hide">
+            <div class="card-head"><h3>Rekap Bulanan HRD</h3><small>Pilih periode laporan</small></div>
+            <div class="form-row">
+              <div class="field">
+                <label for="monthly-month">Bulan</label>
+                <select class="select" id="monthly-month">
+                  <option value="1">Januari</option>
+                  <option value="2">Februari</option>
+                  <option value="3">Maret</option>
+                  <option value="4">April</option>
+                  <option value="5">Mei</option>
+                  <option value="6">Juni</option>
+                  <option value="7">Juli</option>
+                  <option value="8">Agustus</option>
+                  <option value="9">September</option>
+                  <option value="10">Oktober</option>
+                  <option value="11">November</option>
+                  <option value="12">Desember</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="monthly-year">Tahun</label>
+                <input class="input" type="number" id="monthly-year" min="2000" max="2100" required>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary btn-sm" id="btn-monthly-apply" type="button">Tampilkan</button>
+              <button class="btn btn-green btn-sm" id="btn-monthly-print" type="button">Cetak Rekap / PDF</button>
+            </div>
+          </div>
+          <div class="metric-grid print-hide" id="monthly-summary"></div>
+          <div class="card monthly-report-card" id="monthly-report-card">
+            <div class="print-only print-letterhead">
+              <img src="/icons/icon-192.png" alt="Logo Perusahaan" class="print-logo" data-brand-logo>
+              <div class="print-letterhead-text">
+                <h2 data-brand-name>Absensi Pro</h2>
+                <p data-brand-subtitle>Sistem Kehadiran Digital</p>
+                <small id="print-office-name"></small>
+              </div>
+            </div>
+            <div class="print-only print-report-heading">
+              <h3>REKAPITULASI KEHADIRAN KARYAWAN</h3>
+              <p id="print-period-label">Periode: -</p>
+            </div>
+            <div class="card-head print-hide">
+              <h3>Rekap Bulanan Karyawan</h3>
+              <small id="monthly-period-label">-</small>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table monthly-table">
+                <thead>
+                  <tr>
+                    <th>No</th>
+                    <th>Nama Karyawan</th>
+                    <th>Hadir</th>
+                    <th>Tepat Waktu</th>
+                    <th>Terlambat</th>
+                    <th>Mnt Terlambat</th>
+                    <th>Izin/Cuti</th>
+                  </tr>
+                </thead>
+                <tbody id="monthly-body"></tbody>
+                <tfoot id="monthly-foot"></tfoot>
+              </table>
+            </div>
+            <div class="print-only print-footer">
+              <div class="print-meta">
+                <span id="print-generated-at"></span>
+                <span>Keterangan: Hadir = hari tercatat absen; Izin/Cuti = hari kalender pengajuan disetujui pada periode.</span>
+              </div>
+              <div class="print-signature">
+                <div>Mengetahui,<br>HRD / Manajemen</div>
+                <div class="signature-space"></div>
+                <div>( ______________________________ )</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div id="admin-view-leaves" class="hidden">
           <div class="segmented" id="leave-filter-segmented">
             <button class="active" data-leave-status="pending">Menunggu</button>
@@ -128,6 +217,33 @@
         </div>
 
         <div id="admin-view-settings" class="hidden">
+          <div class="alert alert-error" id="branding-alert"></div>
+          <div class="alert alert-success" id="branding-success"></div>
+          <form id="branding-form">
+            <div class="card">
+              <div class="card-head"><h3>Pengaturan Identitas &amp; Logo Perusahaan</h3></div>
+              <div class="brand-logo-row">
+                <div class="brand-logo-preview" id="branding-logo-preview"><img src="/icons/icon-192.png" alt="Logo Perusahaan" id="branding-logo-img"></div>
+                <div class="brand-logo-actions">
+                  <div class="btn-row">
+                    <button class="btn btn-soft btn-sm" type="button" id="btn-upload-logo">Upload Logo</button>
+                    <button class="btn btn-outline btn-sm" type="button" id="btn-remove-logo">Hapus Logo</button>
+                  </div>
+                  <small class="hint">Format PNG/JPG, otomatis diperkecil maksimal lebar 200px.</small>
+                  <input class="hidden" type="file" id="brand-logo-input" accept="image/png,image/jpeg">
+                </div>
+              </div>
+              <div class="field">
+                <label for="brand-company-name">Nama Perusahaan</label>
+                <input class="input" id="brand-company-name" maxlength="100" placeholder="Absensi Pro" required>
+              </div>
+              <div class="field">
+                <label for="brand-company-subtitle">Subjudul Perusahaan</label>
+                <input class="input" id="brand-company-subtitle" maxlength="120" placeholder="Sistem Kehadiran Digital" required>
+              </div>
+              <button class="btn btn-primary btn-block" type="submit" id="btn-save-branding">Simpan Identitas</button>
+            </div>
+          </form>
           <div class="alert alert-error" id="settings-alert"></div>
           <div class="alert alert-success" id="settings-success"></div>
           <form id="settings-form">
@@ -195,8 +311,10 @@
 
       <section class="panel" id="panel-profile">
         <div class="sheet-title-row"><h2 class="sheet-title">Profil Saya</h2></div>
+        <div class="alert alert-error" id="profile-alert"></div>
+        <div class="alert alert-success" id="profile-success"></div>
         <div class="profile-hero">
-          <div class="profile-avatar" id="profile-avatar">KS</div>
+          <div class="profile-avatar" id="profile-avatar"><svg class="avatar-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12.2a4.3 4.3 0 1 0 0-8.6 4.3 4.3 0 0 0 0 8.6Zm0 2.1c-4.15 0-7.5 2.75-7.5 6.2 0 .38.3.7.7.7h13.6c.4 0 .7-.32.7-.7 0-3.45-3.35-6.2-7.5-6.2Z"/></svg></div>
           <div>
             <div class="profile-name" id="profile-name">-</div>
             <div class="profile-sub" id="profile-sub">-</div>
@@ -207,6 +325,8 @@
           <div class="info-list" id="profile-info"></div>
         </div>
         <div class="card">
+          <button class="btn btn-soft btn-block mb-12" type="button" id="btn-change-avatar">Ubah Foto Profil</button>
+          <input type="file" id="avatar-file-input" accept="image/png,image/jpeg,image/webp" class="hidden">
           <div class="btn-row">
             <button class="btn btn-soft btn-block" id="btn-install">Instal Aplikasi</button>
             <button class="btn btn-outline btn-block" id="btn-logout">Keluar Akun</button>
@@ -288,6 +408,7 @@
   <script src="/vendor/chart.umd.js"></script>
   <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="/js/api.js"></script>
+  <script src="/js/branding.js"></script>
   <script src="/js/auth.js"></script>
   <script src="/js/map.js"></script>
   <script src="/js/camera.js"></script>

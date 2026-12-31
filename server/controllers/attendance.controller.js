@@ -10,6 +10,7 @@ function serializeRecord(row, timeZone) {
     user_id: row.user_id,
     user_name: row.user_name || row.user_name_snapshot || null,
     user_username: row.user_username || row.user_username_snapshot || null,
+    user_avatar: row.user_avatar || null,
     attendance_date: row.attendance_date,
     check_in_at: row.check_in_at,
     check_out_at: row.check_out_at,
@@ -74,7 +75,13 @@ async function getTodayRecord(req, res, next) {
     const today = getLocalDate(new Date(), timeZone);
 
     const [recordResult, leaveResult, recentResult, monthly] = await Promise.all([
-      query('SELECT * FROM attendance_records WHERE user_id = $1 AND attendance_date = $2', [req.user.id, today]),
+      query(
+        `SELECT ar.*, u.avatar_url AS user_avatar
+         FROM attendance_records ar
+         LEFT JOIN users u ON u.id = ar.user_id
+         WHERE ar.user_id = $1 AND ar.attendance_date = $2`,
+        [req.user.id, today]
+      ),
       query(
         `SELECT id, type, start_date, end_date, reason, status
          FROM leave_requests
@@ -83,7 +90,10 @@ async function getTodayRecord(req, res, next) {
         [req.user.id, today]
       ),
       query(
-        `SELECT * FROM attendance_records WHERE user_id = $1 ORDER BY attendance_date DESC, check_in_at DESC LIMIT 6`,
+        `SELECT ar.*, u.avatar_url AS user_avatar
+         FROM attendance_records ar
+         LEFT JOIN users u ON u.id = ar.user_id
+         WHERE ar.user_id = $1 ORDER BY ar.attendance_date DESC, ar.check_in_at DESC LIMIT 6`,
         [req.user.id]
       ),
       getMonthlySummary(req.user.id, today, timeZone, settings.annual_leave_quota)
@@ -92,7 +102,7 @@ async function getTodayRecord(req, res, next) {
     res.json({
       date: today,
       settings,
-      user: { id: req.user.id, name: req.user.name, username: req.user.username, role: req.user.role },
+      user: { id: req.user.id, name: req.user.name, username: req.user.username, role: req.user.role, avatar_url: req.user.avatar_url || null },
       record: recordResult.rows[0] ? serializeRecord(recordResult.rows[0], timeZone) : null,
       leave_today: leaveResult.rows[0] || null,
       monthly,

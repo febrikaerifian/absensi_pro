@@ -4,13 +4,30 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1A2332">
-  <meta http-equiv="refresh" content="0; url=/app.html">
+  <meta http-equiv="refresh" content="5; url=/app.html?tab=dashboard">
   <title>Admin — Absensi Pro</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/styles.css">
 </head>
-<body>
-  <script>window.location.replace('/app.html');</script>
+<body class="login-stage" data-brand-page="Admin">
+  <div class="login-card" style="text-align:center">
+    <div class="login-logo" style="margin:0 auto 14px"><img src="/icons/icon-192.png" alt="Logo" data-brand-logo></div>
+    <h1 style="margin:0 0 8px;font-size:22px" data-brand-name>Absensi Pro</h1>
+    <p class="login-sub" style="margin:0" data-brand-subtitle>Sistem Kehadiran Digital</p>
+    <p style="color:rgba(255,255,255,0.78);font-size:13px;margin:16px 0 0">Membuka halaman Admin...</p>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/branding.js"></script>
+  <script>
+    (async function () {
+      var params = new URLSearchParams(window.location.search);
+      var view = params.get('view');
+      var target = '/app.html?tab=dashboard' + (view ? '&view=' + encodeURIComponent(view) : '');
+      try { await window.loadBranding(true); } catch (e) {}
+      window.location.replace(target);
+    })();
+  </script>
 </body>
 </html>

@@ -11,8 +11,16 @@ const pool = new Pool({
   connectionString: env.databaseUrl,
   ssl: { rejectUnauthorized: false },
   max: 5,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 15000
+  idleTimeoutMillis: 10000,
+  connectionTimeoutMillis: 15000,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10000,
+  query_timeout: 30000,
+  statement_timeout: 30000
+});
+
+pool.on('error', (err) => {
+  console.error('PostgreSQL pool idle client error (koneksi dilepas):', err.message);
 });
 
 async function query(text, params = []) {

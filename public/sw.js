@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absensi-static-v6';
+const CACHE_NAME = 'absensi-static-v8';
 const STATIC_ASSETS = [
   '/login.html',
   '/app.html',
@@ -6,6 +6,7 @@ const STATIC_ASSETS = [
   '/vendor/leaflet/leaflet.css',
   '/vendor/leaflet/leaflet.js',
   '/js/api.js',
+  '/js/branding.js',
   '/js/auth.js',
   '/js/login.js',
   '/js/map.js',
@@ -20,7 +21,9 @@ const STATIC_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => Promise.allSettled(STATIC_ASSETS.map((asset) => cache.add(asset))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -39,18 +42,20 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
-  if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match('/login.html')));
-    return;
-  }
-
   event.respondWith(
-    caches.match(request).then((cached) => cached || fetch(request).then((response) => {
-      if (response.ok) {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-      }
-      return response;
-    }))
+    fetch(request)
+      .then((response) => {
+        if (response && response.ok && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(async () => {
+        const cached = await caches.match(request);
+        if (cached) return cached;
+        if (request.mode === 'navigate') return caches.match('/login.html');
+        return Response.error();
+      })
   );
 });

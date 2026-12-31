@@ -11,6 +11,7 @@ router.put('/employees/:id', controller.updateEmployee);
 router.patch('/employees/:id/status', controller.setEmployeeStatus);
 router.delete('/employees/:id', controller.deleteEmployee);
 
+router.get('/recap/monthly', controller.monthlyRecap);
 router.get('/recap', controller.recap);
 router.get('/export.csv', controller.exportCsv);
 router.get('/leaves', leaveController.listAllLeaves);

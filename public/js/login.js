@@ -2,6 +2,8 @@ const form = document.getElementById('login-form');
 const alertBox = document.getElementById('login-alert');
 const submitBtn = document.getElementById('login-btn');
 
+window.loadBranding();
+
 document.getElementById('fill-admin').addEventListener('click', () => {
   document.getElementById('username').value = 'admin';
   document.getElementById('password').value = 'admin123';
@@ -31,5 +33,7 @@ form.addEventListener('submit', async (event) => {
 });
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+    .then((registration) => registration.update())
+    .catch(() => {});
 }

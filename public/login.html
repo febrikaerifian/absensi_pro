@@ -14,7 +14,13 @@
 </head>
 <body class="login-stage">
   <form class="login-card" id="login-form">
-    <div class="login-logo"><img src="/icons/icon-192.png" alt="Absensi Pro"></div>
+    <div class="login-brand-row">
+      <div class="login-logo"><img src="/icons/icon-192.png" alt="Absensi Pro" data-brand-logo></div>
+      <div class="login-brand-text">
+        <strong data-brand-name>Absensi Pro</strong>
+        <small data-brand-subtitle>Sistem Kehadiran Digital</small>
+      </div>
+    </div>
     <h1>Selamat datang kembali</h1>
     <p class="login-sub">Masuk untuk mulai mencatat kehadiran Anda</p>
     <div class="login-alert" id="login-alert"></div>
@@ -34,6 +40,7 @@
   </form>
   <div class="toast" id="toast"></div>
   <script src="/js/api.js"></script>
+  <script src="/js/branding.js"></script>
   <script src="/js/auth.js"></script>
   <script src="/js/login.js"></script>
 </body>

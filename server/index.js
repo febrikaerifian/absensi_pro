@@ -1,5 +1,6 @@
 const path = require('path');
 const express = require('express');
+const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const env = require('./config/env');
 const { initDb } = require('./config/db');
@@ -10,31 +11,65 @@ const attendanceRoutes = require('./routes/attendance.routes');
 const dashboardRoutes = require('./routes/dashboard.routes');
 const leaveRoutes = require('./routes/leave.routes');
 const adminRoutes = require('./routes/admin.routes');
+const settingsRoutes = require('./routes/settings.routes');
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', true);
+
+const extraOrigins = [env.renderExternalUrl, ...env.corsOrigins.split(',')]
+  .map((origin) => String(origin || '').trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
+app.use(cors({
+  origin: [
+    /^https?:\/\/localhost(:\d+)?$/,
+    /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
+    /^https:\/\/[a-z0-9-]+\.onrender\.com$/i,
+    /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i,
+    ...extraOrigins
+  ],
+  credentials: true
+}));
 app.use(express.json({ limit: '3mb' }));
 app.use(cookieParser());
+
+app.get('/healthz', (req, res) => res.status(200).json({ ok: true }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/absen', attendanceRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/leave', leaveRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/settings', settingsRoutes);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan' }));
 
 app.use('/vendor/chart.umd.js', express.static(path.join(__dirname, '../node_modules/chart.js/dist/chart.umd.js')));
 app.use('/vendor/leaflet', express.static(path.join(__dirname, '../node_modules/leaflet/dist')));
 app.get('/', (req, res) => res.redirect('/login.html'));
-app.use(express.static(path.join(__dirname, '../public'), { extensions: ['html'] }));
+app.use(express.static(path.join(__dirname, '../public'), {
+  extensions: ['html'],
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.includes(`${path.sep}js${path.sep}`)) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  }
+}));
 app.use(errorHandler);
+
+process.on('unhandledRejection', (err) => {
+  console.error('Unhandled rejection:', err);
+});
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught exception:', err);
+});
 
 async function start() {
   try {
     await initDb();
     await seed();
-    app.listen(env.port, () => {
-      console.log(`Aplikasi Absensi berjalan di http://localhost:${env.port} (PostgreSQL/Supabase)`);
+    app.listen(env.port, env.host, () => {
+      console.log(`Aplikasi Absensi berjalan di http://${env.host}:${env.port} (PostgreSQL/Supabase)`);
       console.log(`Demo Admin   : ${env.adminUsername} / ${env.adminPassword}`);
       console.log(`Demo Karyawan: ${env.demoUsername} / ${env.demoPassword}`);
     });

@@ -117,7 +117,73 @@ function confirmLocation(gpsInfo, settings, mode) {
   });
 }
 
-function captureSelfie(gpsInfo, settings, address) {
+function applySelfieWatermark(ctx, width, height, info = {}) {
+  const now = info.now instanceof Date ? info.now : new Date();
+  const dateText = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  }).format(now);
+  const timeText = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23'
+  }).format(now).replace(/\./g, ':');
+  const name = String(info.name || 'Karyawan').trim() || 'Karyawan';
+  const hasCoords = info.latitude !== null && info.latitude !== undefined && info.longitude !== null && info.longitude !== undefined
+    && Number.isFinite(Number(info.latitude)) && Number.isFinite(Number(info.longitude));
+  const coordText = hasCoords
+    ? `Koordinat: ${Number(info.latitude).toFixed(6)}, ${Number(info.longitude).toFixed(6)}`
+    : 'Koordinat: GPS tidak tersedia';
+  const lines = [name, `${dateText} ${timeText} WIB`, coordText];
+
+  const padX = Math.max(10, Math.round(width * 0.03));
+  const maxTextWidth = Math.max(40, width - padX * 2);
+  let fontSize = Math.max(11, Math.round(width * 0.033));
+  let lineHeight = Math.round(fontSize * 1.38);
+  const fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  const widestLine = () => {
+    let max = 0;
+    lines.forEach((line, index) => {
+      ctx.font = `${index === 0 ? 700 : 500} ${fontSize}px ${fontFamily}`;
+      max = Math.max(max, ctx.measureText(line).width);
+    });
+    return max;
+  };
+  while (fontSize > 8 && widestLine() > maxTextWidth) {
+    fontSize -= 1;
+    lineHeight = Math.round(fontSize * 1.38);
+  }
+
+  const padY = Math.max(6, Math.round(fontSize * 0.6));
+  const boxHeight = Math.min(height, padY * 2 + lineHeight * lines.length);
+  const boxTop = height - boxHeight;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(10, 18, 32, 0.72)';
+  ctx.fillRect(0, boxTop, width, boxHeight);
+  ctx.fillStyle = 'rgba(96, 165, 250, 0.95)';
+  ctx.fillRect(0, boxTop, width, Math.max(2, Math.round(fontSize * 0.14)));
+
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 2;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 1;
+  const textTop = boxTop + padY;
+  lines.forEach((line, index) => {
+    ctx.font = `${index === 0 ? 700 : 500} ${fontSize}px ${fontFamily}`;
+    ctx.fillText(line, padX, textTop + index * lineHeight, maxTextWidth);
+  });
+  ctx.restore();
+}
+
+function captureSelfie(gpsInfo, settings, address, meta) {
   return new Promise((resolve, reject) => {
     const modal = document.getElementById('camera-modal');
     const video = document.getElementById('camera-video');
@@ -152,16 +218,23 @@ function captureSelfie(gpsInfo, settings, address) {
 
     function onCapture() {
       if (!video.videoWidth) return;
-      const maxWidth = 360;
+      const maxWidth = 480;
       const scale = Math.min(1, maxWidth / video.videoWidth);
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(video.videoWidth * scale);
       canvas.height = Math.round(video.videoHeight * scale);
       const ctx = canvas.getContext('2d');
+      ctx.save();
       ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
+      ctx.restore();
+      applySelfieWatermark(ctx, canvas.width, canvas.height, {
+        name: (meta && meta.name) || '',
+        latitude: gpsInfo ? gpsInfo.latitude : null,
+        longitude: gpsInfo ? gpsInfo.longitude : null
+      });
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
       finish(null, dataUrl);
     }
 
@@ -239,4 +312,4 @@ function showImage(dataUrl, caption) {
   modal.classList.add('open');
 }
 
-window.AbsenCapture = { getGps, confirmLocation, captureSelfie, showImage, distanceMeters };
+window.AbsenCapture = { getGps, confirmLocation, captureSelfie, showImage, distanceMeters, applySelfieWatermark };

@@ -11,6 +11,10 @@ let deferredInstallPrompt = null;
 let clockTimer = null;
 let recapRows = [];
 let recordMapInstance = null;
+let currentAdminView = 'stats';
+let monthlyData = null;
+let savedCompanyLogo = '';
+let pendingCompanyLogo;
 
 function escapeHtml(value) {
   return String(value === null || value === undefined ? '' : value)
@@ -105,8 +109,8 @@ function renderIdentity() {
   const firstName = user.name.split(/\s+/)[0];
   document.getElementById('hero-greeting-label').textContent = user.role === 'admin' ? 'Panel Admin ·' : 'Selamat Datang,';
   document.getElementById('hero-name').textContent = user.role === 'admin' ? firstName : `${firstName}!`;
-  document.getElementById('hero-avatar').textContent = initials(user.name);
-  document.getElementById('profile-avatar').textContent = initials(user.name);
+  window.AbsenBranding.renderAvatarInto(document.getElementById('hero-avatar'), user.avatar_url);
+  window.AbsenBranding.renderAvatarInto(document.getElementById('profile-avatar'), user.avatar_url);
   document.getElementById('profile-name').textContent = user.name;
   document.getElementById('profile-sub').textContent = `${user.username} · ${user.position || (user.role === 'admin' ? 'Administrator' : 'Karyawan')}`;
   document.getElementById('profile-role').textContent = user.role === 'admin' ? 'Admin' : 'Karyawan';
@@ -169,7 +173,7 @@ function renderHome() {
       ${thumbHtml(row)}
       <div class="activity-body">
         <div class="activity-title">${escapeHtml(formatShortDate(row.attendance_date))} ${statusBadge(row)}</div>
-        <div class="activity-meta">${escapeHtml(row.user_name || user.name)} · ${escapeHtml(row.user_position || (user.position || ''))}</div>
+        <div class="activity-meta"><div class="user-cell-inline">${window.AbsenBranding.avatarCircleHtml(row.user_avatar || (row.user_id === user.id ? user.avatar_url : null), 'avatar-xs')}<span>${escapeHtml(row.user_name || user.name)} · ${escapeHtml(row.user_position || (user.position || ''))}</span></div></div>
         <div class="activity-times">
           <span>Masuk <b>${escapeHtml(row.check_in_time)}</b></span>
           <span>Pulang <b>${escapeHtml(row.check_out_time || '-')}</b></span>
@@ -277,7 +281,7 @@ async function doAbsen(mode) {
     const gps = await window.AbsenCapture.getGps(settings);
     const address = await window.AbsenCapture.confirmLocation(gps, settings, mode);
     const capture = settings.require_selfie
-      ? await window.AbsenCapture.captureSelfie(gps, settings, address)
+      ? await window.AbsenCapture.captureSelfie(gps, settings, address, { name: user.name, position: user.position })
       : { dataUrl: null, address };
     button.textContent = 'Menyimpan...';
     await window.api.post(`/api/absen/${mode}`, { gps, selfie: capture.dataUrl, address: capture.address });
@@ -357,6 +361,7 @@ function switchTab(tab) {
   if (tab === 'leave') loadMyLeaves().catch(() => {});
   if (tab === 'dashboard' && user.role === 'admin') {
     if (currentAdminView === 'recap') loadRecap().catch(() => {});
+    if (currentAdminView === 'monthly') loadMonthlyRecap().catch(() => {});
     if (currentAdminView === 'employees') loadEmployees().catch(() => {});
     if (currentAdminView === 'leaves') loadAdminLeaves().catch(() => {});
     if (currentAdminView === 'settings') loadSettings().catch(() => {});
@@ -366,10 +371,11 @@ function switchTab(tab) {
 function switchAdminView(view) {
   currentAdminView = view;
   document.querySelectorAll('.subtab').forEach((el) => el.classList.toggle('active', el.dataset.adminView === view));
-  ['stats', 'recap', 'leaves', 'employees', 'settings'].forEach((name) => {
+  ['stats', 'recap', 'monthly', 'leaves', 'employees', 'settings'].forEach((name) => {
     document.getElementById(`admin-view-${name}`).classList.toggle('hidden', name !== view);
   });
   if (view === 'recap') loadRecap().catch(() => {});
+  if (view === 'monthly') loadMonthlyRecap().catch(() => {});
   if (view === 'employees') loadEmployees().catch(() => {});
   if (view === 'leaves') loadAdminLeaves().catch(() => {});
   if (view === 'settings') loadSettings().catch(() => {});
@@ -416,7 +422,7 @@ async function loadRecap() {
       : '';
     return `<tr>
       <td>${escapeHtml(row.attendance_date)}</td>
-      <td><strong>${escapeHtml(row.user_name || '-')}</strong><br><span class="muted">${escapeHtml(row.user_position || '')}</span>${row.check_in_address ? `<br><span class="muted recap-address">${escapeHtml(row.check_in_address)}</span>` : ''}</td>
+      <td><div class="user-cell-inline">${window.AbsenBranding.avatarCircleHtml(row.user_avatar || (row.user_id === user.id ? user.avatar_url : null), 'avatar-xs')}<div class="recap-user-main"><strong>${escapeHtml(row.user_name || '-')}</strong><span class="muted">${escapeHtml(row.user_position || '')}</span></div></div>${row.check_in_address ? `<div class="muted recap-address mt-8">${escapeHtml(row.check_in_address)}</div>` : ''}</td>
       <td>${escapeHtml(row.check_in_time)}</td>
       <td>${escapeHtml(row.check_out_time || '-')}</td>
       <td>${statusBadge(row)}</td>
@@ -432,7 +438,7 @@ async function loadEmployees() {
   const tbody = document.getElementById('employee-body');
   tbody.innerHTML = employees.map((emp) => `
     <tr>
-      <td><strong>${escapeHtml(emp.name)}</strong></td>
+      <td><div class="user-cell-inline">${window.AbsenBranding.avatarCircleHtml(emp.avatar_url, 'avatar-sm')}<strong>${escapeHtml(emp.name)}</strong></div></td>
       <td>${escapeHtml(emp.username)}</td>
       <td>${escapeHtml(emp.position || '-')}</td>
       <td><span class="badge ${emp.is_active ? 'badge-green' : 'badge-gray'}">${emp.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
@@ -601,6 +607,12 @@ async function loadSettings() {
   document.getElementById('set-radius').value = s.geofence_radius_m;
   document.getElementById('set-require-gps').checked = s.require_gps;
   document.getElementById('set-require-selfie').checked = s.require_selfie;
+  document.getElementById('brand-company-name').value = s.company_name || 'Absensi Pro';
+  document.getElementById('brand-company-subtitle').value = s.company_subtitle || 'Sistem Kehadiran Digital';
+  savedCompanyLogo = s.company_logo || '';
+  pendingCompanyLogo = undefined;
+  updateBrandingPreview(savedCompanyLogo);
+  window.AbsenBranding.applyBranding(s);
 }
 
 async function saveSettings(event) {
@@ -626,6 +638,194 @@ async function saveSettings(event) {
     await Promise.all([loadToday(), loadDashboard()]);
   } catch (err) {
     window.setAlert('settings-alert', err.message);
+  }
+}
+
+function updateBrandingPreview(logoUrl) {
+  const src = logoUrl || window.AbsenBranding.DEFAULT_LOGO;
+  const img = document.getElementById('branding-logo-img');
+  img.src = src;
+  document.getElementById('branding-logo-preview').classList.toggle('has-custom-logo', Boolean(logoUrl));
+}
+
+async function saveBranding(event) {
+  event.preventDefault();
+  window.clearAlert('branding-alert');
+  window.clearAlert('branding-success');
+  const button = document.getElementById('btn-save-branding');
+  button.disabled = true;
+  try {
+    const logo = pendingCompanyLogo !== undefined ? pendingCompanyLogo : savedCompanyLogo;
+    const data = await window.api.put('/api/admin/settings', {
+      company_name: document.getElementById('brand-company-name').value.trim(),
+      company_subtitle: document.getElementById('brand-company-subtitle').value.trim(),
+      company_logo: logo || ''
+    });
+    savedCompanyLogo = data.settings.company_logo || '';
+    pendingCompanyLogo = undefined;
+    settings = { ...(settings || {}), ...data.settings };
+    updateBrandingPreview(savedCompanyLogo);
+    window.AbsenBranding.applyBranding(data.settings);
+    window.setAlert('branding-success', 'Identitas & logo perusahaan berhasil disimpan', 'success');
+    window.showToast('Identitas perusahaan disimpan');
+  } catch (err) {
+    window.setAlert('branding-alert', err.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function handleLogoFileChange(event) {
+  const input = event.target;
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  window.clearAlert('branding-alert');
+  window.clearAlert('branding-success');
+  try {
+    const dataUrl = await window.AbsenImageTools.logoDataUrl(file, 200);
+    pendingCompanyLogo = dataUrl;
+    updateBrandingPreview(dataUrl);
+    window.showToast('Logo siap. Klik Simpan Identitas untuk menerapkan');
+  } catch (err) {
+    window.setAlert('branding-alert', err.message);
+  }
+}
+
+async function handleAvatarFileChange(event) {
+  const input = event.target;
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  window.clearAlert('profile-alert');
+  window.clearAlert('profile-success');
+  const button = document.getElementById('btn-change-avatar');
+  button.disabled = true;
+  const originalText = button.textContent;
+  button.textContent = 'Memproses foto...';
+  try {
+    const dataUrl = await window.AbsenImageTools.avatarDataUrl(file);
+    const response = await window.api.put('/api/auth/avatar', { avatar_url: dataUrl });
+    user.avatar_url = response.avatar_url !== undefined
+      ? response.avatar_url
+      : ((response.user && response.user.avatar_url) || null);
+    renderIdentity();
+    if (todayData && Array.isArray(todayData.recent)) {
+      todayData.recent = todayData.recent.map((row) => ({
+        ...row,
+        user_avatar: row.user_id === user.id ? user.avatar_url : row.user_avatar
+      }));
+      renderHome();
+    }
+    employees = employees.map((emp) => (emp.id === user.id ? { ...emp, avatar_url: user.avatar_url } : emp));
+    window.setAlert('profile-success', 'Foto profil berhasil diperbarui', 'success');
+    window.showToast('Foto profil diperbarui');
+    loadToday().catch(() => {});
+    if (user.role === 'admin') {
+      loadEmployees().catch(() => {});
+      if (currentAdminView === 'recap') loadRecap().catch(() => {});
+    }
+  } catch (err) {
+    window.setAlert('profile-alert', err.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = originalText;
+  }
+}
+
+function formatDateTimeWib(date) {
+  return `${new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).format(date).replace(/\./g, ':')} WIB`;
+}
+
+function ensureMonthlyDefaults() {
+  const monthInput = document.getElementById('monthly-month');
+  const yearInput = document.getElementById('monthly-year');
+  if (!monthInput.value || !yearInput.value) {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit' }).formatToParts(new Date());
+    const map = {};
+    parts.forEach((part) => { map[part.type] = part.value; });
+    monthInput.value = String(Number(map.month));
+    yearInput.value = map.year;
+  }
+}
+
+async function loadMonthlyRecap() {
+  if (!user || user.role !== 'admin') return;
+  window.clearAlert('monthly-alert');
+  ensureMonthlyDefaults();
+  const year = Number(document.getElementById('monthly-year').value);
+  const month = Number(document.getElementById('monthly-month').value);
+  try {
+    const data = await window.api.get(`/api/admin/recap/monthly${window.api.buildQuery({ year, month })}`);
+    monthlyData = data;
+    document.getElementById('monthly-period-label').textContent = data.period.label;
+    document.getElementById('print-period-label').textContent = `Periode: ${data.period.label}`;
+    document.getElementById('print-office-name').textContent = data.office_name || '';
+    document.getElementById('print-generated-at').textContent = `Dicetak pada: ${formatDateTimeWib(new Date())}`;
+
+    const s = data.summary;
+    document.getElementById('monthly-summary').innerHTML = `
+      <div class="metric-card"><div class="metric-value">${s.total_hadir}</div><div class="metric-label">Total Hadir (Hari)</div></div>
+      <div class="metric-card"><div class="metric-value">${s.tepat_waktu}</div><div class="metric-label">Tepat Waktu</div></div>
+      <div class="metric-card"><div class="metric-value">${s.terlambat}</div><div class="metric-label">Terlambat (Kali)</div></div>
+      <div class="metric-card"><div class="metric-value">${s.total_late_minutes}</div><div class="metric-label">Total Menit Terlambat</div></div>
+      <div class="metric-card"><div class="metric-value">${s.izin_cuti}</div><div class="metric-label">Total Izin/Cuti (Hari)</div></div>
+      <div class="metric-card"><div class="metric-value">${s.employee_count}</div><div class="metric-label">Jumlah Karyawan</div></div>
+    `;
+
+    const tbody = document.getElementById('monthly-body');
+    const tfoot = document.getElementById('monthly-foot');
+    if (!data.rows.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">Belum ada data karyawan</td></tr>';
+      tfoot.innerHTML = '';
+      return;
+    }
+    tbody.innerHTML = data.rows.map((row, index) => `
+      <tr>
+        <td>${index + 1}</td>
+        <td><div class="user-cell-inline">${window.AbsenBranding.avatarCircleHtml(row.avatar_url, 'avatar-xs')}<div class="recap-user-main"><strong>${escapeHtml(row.name)}</strong><span class="muted">${escapeHtml(row.position || row.username)}</span></div></div></td>
+        <td>${row.total_hadir}</td>
+        <td>${row.tepat_waktu}</td>
+        <td>${row.terlambat}</td>
+        <td>${row.total_late_minutes}</td>
+        <td>${row.izin_cuti}</td>
+      </tr>
+    `).join('');
+    tfoot.innerHTML = `
+      <tr>
+        <th colspan="2">Total Keseluruhan</th>
+        <th>${s.total_hadir}</th>
+        <th>${s.tepat_waktu}</th>
+        <th>${s.terlambat}</th>
+        <th>${s.total_late_minutes}</th>
+        <th>${s.izin_cuti}</th>
+      </tr>
+    `;
+  } catch (err) {
+    monthlyData = null;
+    window.setAlert('monthly-alert', err.message);
+  }
+}
+
+async function printMonthlyRecap() {
+  document.getElementById('btn-monthly-print').disabled = true;
+  try {
+    if (!monthlyData) await loadMonthlyRecap();
+    if (!monthlyData) return;
+    await window.loadBranding(true);
+    document.getElementById('print-generated-at').textContent = `Dicetak pada: ${formatDateTimeWib(new Date())}`;
+    document.body.classList.add('printing-monthly');
+    window.print();
+  } finally {
+    document.getElementById('btn-monthly-print').disabled = false;
   }
 }
 
@@ -746,6 +946,22 @@ function setupEvents() {
   });
 
   document.getElementById('settings-form').addEventListener('submit', saveSettings);
+  document.getElementById('branding-form').addEventListener('submit', saveBranding);
+  document.getElementById('btn-upload-logo').addEventListener('click', () => document.getElementById('brand-logo-input').click());
+  document.getElementById('brand-logo-input').addEventListener('change', handleLogoFileChange);
+  document.getElementById('btn-remove-logo').addEventListener('click', () => {
+    pendingCompanyLogo = '';
+    updateBrandingPreview('');
+    window.clearAlert('branding-success');
+    window.showToast('Logo dihapus dari pratinjau. Klik Simpan Identitas');
+  });
+  document.getElementById('btn-change-avatar').addEventListener('click', () => document.getElementById('avatar-file-input').click());
+  document.getElementById('avatar-file-input').addEventListener('change', handleAvatarFileChange);
+  document.getElementById('btn-monthly-apply').addEventListener('click', () => loadMonthlyRecap());
+  document.getElementById('btn-monthly-print').addEventListener('click', () => {
+    printMonthlyRecap().catch((err) => window.setAlert('monthly-alert', err.message));
+  });
+  window.addEventListener('afterprint', () => document.body.classList.remove('printing-monthly'));
   document.getElementById('btn-use-my-location').addEventListener('click', () => {
     if (!navigator.geolocation) return window.showToast('GPS tidak tersedia');
     navigator.geolocation.getCurrentPosition(
@@ -799,11 +1015,14 @@ function setupEvents() {
   });
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+      .then((registration) => registration.update())
+      .catch(() => {});
   }
 }
 
 async function init() {
+  window.loadBranding();
   user = await window.initSession();
   if (!user) return;
   renderIdentity();
@@ -815,8 +1034,16 @@ async function init() {
     tasks.push(loadEmployees(), loadAdminLeaves(), loadSettings());
   }
   await Promise.all(tasks).catch((err) => window.showToast(err.message));
-  if (user.role === 'admin' && new URLSearchParams(window.location.search).get('tab') === 'dashboard') {
+
+  const params = new URLSearchParams(window.location.search);
+  const requestedTab = params.get('tab');
+  if (requestedTab && ['home', 'dashboard', 'leave', 'profile'].includes(requestedTab)) {
+    switchTab(requestedTab);
+  }
+  const requestedView = params.get('view');
+  if (user.role === 'admin' && requestedView && ['stats', 'recap', 'monthly', 'leaves', 'employees', 'settings'].includes(requestedView)) {
     switchTab('dashboard');
+    switchAdminView(requestedView);
   }
 }
 

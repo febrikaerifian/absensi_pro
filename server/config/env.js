@@ -1,7 +1,10 @@
 require('dotenv').config();
 
 const env = {
-  port: Number(process.env.PORT) || 3000,
+  port: Number(process.env.PORT) || 3001,
+  host: process.env.HOST || '0.0.0.0',
+  corsOrigins: process.env.CORS_ORIGINS || '',
+  renderExternalUrl: process.env.RENDER_EXTERNAL_URL || '',
   jwtSecret: process.env.JWT_SECRET || 'dev-only-secret-please-change-in-env-123456',
   databaseUrl: process.env.DATABASE_URL || '',
   adminUsername: process.env.ADMIN_USERNAME || 'admin',

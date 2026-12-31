@@ -2,18 +2,23 @@
   "name": "aplikasi-absensi",
   "version": "1.0.0",
   "private": true,
-  "description": "Aplikasi absensi PWA dengan Node.js, Express, dan SQLite",
+  "description": "Aplikasi absensi PWA dengan Node.js, Express, dan PostgreSQL (Supabase)",
   "main": "server/index.js",
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "seed:dummy": "node server/db/seed-dummy.js",
-    "check": "node --check server/index.js && node --check server/config/db.js && node --check server/config/env.js && node --check server/middleware/auth.js && node --check server/middleware/error.js && node --check server/utils/time.js && node --check server/utils/csv.js && node --check server/utils/geo.js && node --check server/routes/auth.routes.js && node --check server/routes/attendance.routes.js && node --check server/routes/dashboard.routes.js && node --check server/routes/leave.routes.js && node --check server/routes/admin.routes.js && node --check server/controllers/auth.controller.js && node --check server/controllers/attendance.controller.js && node --check server/controllers/dashboard.controller.js && node --check server/controllers/leave.controller.js && node --check server/controllers/admin.controller.js && node --check server/db/seed.js && node --check server/db/seed-dummy.js && node --check public/js/api.js && node --check public/js/auth.js && node --check public/js/login.js && node --check public/js/map.js && node --check public/js/camera.js && node --check public/js/app.js && node --check public/sw.js"
+    "check": "node --check server/index.js && node --check server/config/db.js && node --check server/config/env.js && node --check server/middleware/auth.js && node --check server/middleware/error.js && node --check server/utils/time.js && node --check server/utils/csv.js && node --check server/utils/geo.js && node --check server/routes/auth.routes.js && node --check server/routes/attendance.routes.js && node --check server/routes/dashboard.routes.js && node --check server/routes/leave.routes.js && node --check server/routes/admin.routes.js && node --check server/routes/settings.routes.js && node --check server/controllers/auth.controller.js && node --check server/controllers/attendance.controller.js && node --check server/controllers/dashboard.controller.js && node --check server/controllers/leave.controller.js && node --check server/controllers/admin.controller.js && node --check server/db/seed.js && node --check server/db/seed-dummy.js && node --check public/js/api.js && node --check public/js/auth.js && node --check public/js/login.js && node --check public/js/map.js && node --check public/js/camera.js && node --check public/js/app.js && node --check public/js/branding.js && node --check public/sw.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "chart.js": "^4.6.4",
     "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",

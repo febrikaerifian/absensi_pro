@@ -48,14 +48,14 @@ async function getDashboard(req, res, next) {
       getMonthlySummary(req.user.id, today, timeZone, settings.annual_leave_quota),
       isAdmin
         ? query(
-            `SELECT ar.*, u.name AS user_name, u.username AS user_username
+            `SELECT ar.*, u.name AS user_name, u.username AS user_username, u.avatar_url AS user_avatar
              FROM attendance_records ar
              LEFT JOIN users u ON u.id = ar.user_id
              ORDER BY ar.attendance_date DESC, ar.check_in_at DESC
              LIMIT 8`
           )
         : query(
-            `SELECT ar.*, u.name AS user_name, u.username AS user_username
+            `SELECT ar.*, u.name AS user_name, u.username AS user_username, u.avatar_url AS user_avatar
              FROM attendance_records ar
              LEFT JOIN users u ON u.id = ar.user_id
              WHERE ar.user_id = $1

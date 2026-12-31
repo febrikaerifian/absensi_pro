@@ -30,7 +30,7 @@ async function authenticate(req, res, next) {
   try {
     const payload = jwt.verify(token, env.jwtSecret);
     const { rows } = await query(
-      'SELECT id, name, username, role, is_active FROM users WHERE id = $1',
+      'SELECT id, name, username, role, is_active, position, phone, avatar_url FROM users WHERE id = $1',
       [payload.id]
     );
     const user = rows[0];
