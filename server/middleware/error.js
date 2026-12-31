@@ -17,6 +17,8 @@ function errorHandler(err, req, res, next) {
     message = 'Data referensi tidak ditemukan';
   } else if (err.code === '23514' || err.code === '22P02') {
     message = 'Nilai data tidak valid';
+  } else if (err.code === 'ENOTFOUND' && String(err.hostname || '').includes('https')) {
+    message = 'DATABASE_URL salah. Gunakan connection string PostgreSQL Supabase (postgresql://...), bukan URL https://.';
   }
   res.status(status).json({ error: message, ...(err.details || {}) });
 }

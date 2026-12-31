@@ -3,11 +3,30 @@ const path = require('path');
 const { Pool } = require('pg');
 const env = require('./env');
 
-if (!env.databaseUrl) {
-  throw new Error('DATABASE_URL wajib diisi di file .env');
+const databaseUrl = String(env.databaseUrl || '').trim();
+
+if (!databaseUrl) {
+  throw new Error('DATABASE_URL wajib diisi. Di Vercel: Project Settings > Environment Variables.');
+}
+
+if (!/^postgres(ql)?:\/\//i.test(databaseUrl)) {
+  throw new Error('DATABASE_URL tidak valid. Gunakan connection string PostgreSQL Supabase (harus diawali postgresql://), bukan URL https:// project.');
+}
+
+try {
+  const parsed = new URL(databaseUrl);
+  if (!parsed.hostname || parsed.hostname === 'https' || parsed.hostname === 'http') {
+    throw new Error('Hostname database tidak valid');
+  }
+} catch (err) {
+  if (err.message === 'Hostname database tidak valid') {
+    throw new Error('DATABASE_URL tidak valid: hostname database salah. Pastikan formatnya postgresql://USER:PASSWORD@HOST:5432/postgres (tanpa menempelkan https:// di dalamnya).');
+  }
+  throw new Error('DATABASE_URL tidak valid. Salin dari Supabase > Connect > Connection string (URI), lalu tempel apa adanya.');
 }
 
 const pool = new Pool({
+  connectionString: databaseUrl,
   connectionString: env.databaseUrl,
   ssl: { rejectUnauthorized: false },
   max: 5,
