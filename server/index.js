@@ -27,12 +27,32 @@ app.use(cors({
     /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
     /^https:\/\/[a-z0-9-]+\.onrender\.com$/i,
     /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i,
+    /^https:\/\/[a-z0-9-]+\.vercel\.app$/i,
     ...extraOrigins
   ],
   credentials: true
 }));
 app.use(express.json({ limit: '3mb' }));
 app.use(cookieParser());
+
+let readyPromise = null;
+
+function ensureReady() {
+  if (!readyPromise) {
+    readyPromise = (async () => {
+      await initDb();
+      await seed();
+    })().catch((err) => {
+      readyPromise = null;
+      throw err;
+    });
+  }
+  return readyPromise;
+}
+
+app.use('/api', (req, res, next) => {
+  ensureReady().then(() => next()).catch(next);
+});
 
 app.get('/healthz', (req, res) => res.status(200).json({ ok: true }));
 
@@ -64,19 +84,19 @@ process.on('uncaughtException', (err) => {
   console.error('Uncaught exception:', err);
 });
 
-async function start() {
-  try {
-    await initDb();
-    await seed();
-    app.listen(env.port, env.host, () => {
-      console.log(`Aplikasi Absensi berjalan di http://${env.host}:${env.port} (PostgreSQL/Supabase)`);
-      console.log(`Demo Admin   : ${env.adminUsername} / ${env.adminPassword}`);
-      console.log(`Demo Karyawan: ${env.demoUsername} / ${env.demoPassword}`);
+if (require.main === module) {
+  ensureReady()
+    .then(() => {
+      app.listen(env.port, env.host, () => {
+        console.log(`Aplikasi Absensi berjalan di http://${env.host}:${env.port} (PostgreSQL/Supabase)`);
+        console.log(`Demo Admin   : ${env.adminUsername} / ${env.adminPassword}`);
+        console.log(`Demo Karyawan: ${env.demoUsername} / ${env.demoPassword}`);
+      });
+    })
+    .catch((err) => {
+      console.error('Gagal menginisialisasi database PostgreSQL:', err.message);
+      process.exit(1);
     });
-  } catch (err) {
-    console.error('Gagal menginisialisasi database PostgreSQL:', err.message);
-    process.exit(1);
-  }
 }
 
-start();
+module.exports = app;
